@@ -1,0 +1,51 @@
+# Flutter/Dart
+**/.dart_tool/
+**/.packages
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/pubspec.lock
+
+# Build outputs
+**/build/
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/.symlinks/
+**/ios/Pods/
+**/macos/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+
+# Android
+**/android/.gradle/
+**/android/local.properties
+**/android/app/**/*.keystore
+**/android/app/**/*.jks
+
+# iOS/macOS
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/Flutter/Generated.xcconfig
+**/macos/Flutter/GeneratedPluginRegistrant.swift
+**/macos/Flutter/Generated.xcconfig
+
+# VSCode/IDE
+.vscode/
+.idea/
+*.iml
+
+# Node (backend)
+**/node_modules/
+**/.npm/
+**/npm-debug.log*
+**/yarn-error.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env/Secrets (keep out of git)
+.env
+.env.*
+*.secret
+*.secrets
