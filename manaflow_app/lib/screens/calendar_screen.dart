@@ -18,6 +18,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Map<int, List<Map<String, dynamic>>>? _daysCache; // day_number -> meals
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _sheetOpen = false;
+  final CalendarController _controller = CalendarController();
 
   @override
   void initState() {
@@ -33,7 +34,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  void _showDayDetails(BuildContext context, DateTime date) {
+  Future<void> _showDayDetails(BuildContext context, DateTime date) async {
+    // Ensure we have meals for the tapped date from the API before showing the sheet
+    await _ensureMealsForDate(date);
+
     // Use a placeholder entry for the tapped day; the sheet will render all
     // meals for that date and highlight the current one if applicable.
     final placeholder = MealEntry(
@@ -53,7 +57,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Force monthly-only view
+    // Default to Month view (allow switching to Day view)
     final width = MediaQuery.of(context).size.width;
     const view = CalendarView.month;
 
@@ -115,8 +119,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               Expanded(
                 child: SfCalendar(
-                  // Monthly-only view (no view switcher)
+                  // Month by default; allow switching to Day
                   view: view,
+                  allowedViews: const [CalendarView.month, CalendarView.day],
+                  controller: _controller,
                   initialSelectedDate: DateTime.now(),
                   showNavigationArrow: true,
                   allowViewNavigation: true,
@@ -141,7 +147,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   appointmentTextStyle: theme.textTheme.bodySmall?.copyWith(color: Colors.white) ??
                       const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
                   monthViewSettings: MonthViewSettings(
-                    appointmentDisplayMode: MonthAppointmentDisplayMode.appointment,
+                    // We'll render our own compact dots via monthCellBuilder
+                    appointmentDisplayMode: MonthAppointmentDisplayMode.none,
                     showAgenda: width < 600,
                     agendaItemHeight: 56,
                     agendaStyle: AgendaStyle(
@@ -182,53 +189,60 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   appointmentBuilder: (context, details) {
                     final MealEntry entry = details.appointments.first as MealEntry;
                     final color = _entryColor(entry);
-                    final icon = _entryIcon(entry);
                     final tooltip = '${entry.title} • ${entry.type}${entry.isDetox ? ' • Detox' : ''}';
 
-                    final notifier = ValueNotifier(false);
+                    final isDayView = _controller.view == CalendarView.day;
+                    if (isDayView) {
+                      // Rich appointment with icon + text for Day view
+                      return Tooltip(
+                        message: tooltip,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.12),
+                            border: Border.all(color: color.withOpacity(0.6)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_entryIcon(entry), size: 16, color: color),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  entry.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: color.darken(0.2), fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              if (entry.isDetox) ...[
+                                const SizedBox(width: 6),
+                                Icon(Icons.grass, size: 14, color: Colors.green.shade600),
+                              ]
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    // Compact bar for Month view (appointments shown vertically if ever displayed)
                     return Tooltip(
                       message: tooltip,
-                      child: MouseRegion(
-                        onEnter: (_) => notifier.value = true,
-                        onExit: (_) => notifier.value = false,
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: notifier,
-                          builder: (_, hover, __) => AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: hover ? color.withOpacity(0.95) : color,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: hover
-                                  ? [
-                                      BoxShadow(
-                                        color: color.withOpacity(0.35),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      )
-                                    ]
-                                  : [],
+                      child: Container(
+                        width: 26,
+                        height: 8,
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withOpacity(0.35),
+                              blurRadius: 2,
+                              offset: const Offset(0, 1),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(icon, size: 16, color: Colors.white),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    entry.title,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                if (entry.isDetox) ...[
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.grass, size: 14, color: Colors.white),
-                                ]
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     );
@@ -247,12 +261,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text('${date.day}', style: theme.textTheme.labelMedium),
+                          Text('${date.day}', style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.bold)),
                           const Spacer(),
                           if (has)
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 _dot(Colors.orange.shade400),
                                 _dot(Colors.blue.shade400),
@@ -574,9 +589,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       // Repeat program all year: map any calendar date to 30-day cycle
       final int dn = ((date.day - 1) % 30) + 1;
       final meals = _daysCache![dn] ?? const [];
-      for (final m in meals) {
+      for (int i = 0; i < meals.length; i++) {
+        final m = meals[i];
         final title = (m['title'] as String?) ?? 'Meal';
-        final type = (m['type'] as String?) ?? '';
+        final typeRaw = (m['type'] as String?) ?? '';
+        final type = typeRaw.isNotEmpty ? typeRaw : _fallbackTypeByIndex(i);
         final isDetox = (m['is_detox'] as bool?) ?? false;
         final ingredients = (m['ingredients'] as List?)?.map((e) => '$e').toList() ?? <String>[];
         final steps = (m['steps'] as String?) ?? '';
@@ -588,13 +605,53 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ingredients: ingredients,
           steps: steps,
         );
-        final key = '${entry.date.toIso8601String()}_${type.toLowerCase()}';
+        final dateKey = '${entry.date.year.toString().padLeft(4, '0')}-${entry.date.month.toString().padLeft(2, '0')}-${entry.date.day.toString().padLeft(2, '0')}';
+        final key = '${dateKey}_${type.toLowerCase()}';
         putMap[key] = entry;
       }
     }
     if (putMap.isNotEmpty) {
       await box.putAll(putMap);
     }
+  }
+
+  Future<void> _ensureMealsForDate(DateTime date) async {
+    await _loadDaysIfNeeded();
+    if (_daysCache == null) return;
+    final box = Hive.box<MealEntry>('meal_history');
+    final dn = ((date.day - 1) % 30) + 1;
+    final meals = _daysCache![dn] ?? const [];
+    if (meals.isEmpty) return;
+    final putMap = <String, MealEntry>{};
+    for (int i = 0; i < meals.length; i++) {
+      final m = meals[i];
+      final title = (m['title'] as String?) ?? 'Meal';
+      final typeRaw = (m['type'] as String?) ?? '';
+      final type = typeRaw.isNotEmpty ? typeRaw : _fallbackTypeByIndex(i);
+      final isDetox = (m['is_detox'] as bool?) ?? false;
+      final ingredients = (m['ingredients'] as List?)?.map((e) => '$e').toList() ?? <String>[];
+      final steps = (m['steps'] as String?) ?? '';
+      final entry = MealEntry(
+        date: DateTime(date.year, date.month, date.day),
+        title: title,
+        type: type,
+        isDetox: isDetox,
+        ingredients: ingredients,
+        steps: steps,
+      );
+      final dateKey = '${entry.date.year.toString().padLeft(4, '0')}-${entry.date.month.toString().padLeft(2, '0')}-${entry.date.day.toString().padLeft(2, '0')}';
+      final key = '${dateKey}_${type.toLowerCase()}';
+      putMap[key] = entry;
+    }
+    if (putMap.isNotEmpty) {
+      await box.putAll(putMap);
+    }
+  }
+
+  String _fallbackTypeByIndex(int i) {
+    if (i == 0) return 'breakfast';
+    if (i == 1) return 'lunch';
+    return 'dinner';
   }
 
   Future<void> _syncVisibleMonth() async {

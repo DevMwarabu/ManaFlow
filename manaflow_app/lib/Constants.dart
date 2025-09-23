@@ -5,10 +5,37 @@ import 'package:flutter/material.dart';
 
 // API
 // Centralize the backend base URL here for easy updates per environment.
-// Example for local dev:
-//   const kApiBase = 'http://127.0.0.1:8000/api';
-// Change to your production URL when publishing.
-const String kApiBase = 'http://127.0.0.1:8000/api';
+// You can override the API at build/run time with:
+//   flutter run --dart-define=API_BASE=http://127.0.0.1:8000/api
+//   flutter build ios --dart-define=API_BASE=https://manaflow.devmwarabu.com/api
+// If API_BASE is not provided, we default to local dev URL below to avoid committing prod URLs.
+const String kApiBase = String.fromEnvironment(
+  'API_BASE',
+  // Development default: local backend. Override in CI/Prod with --dart-define.
+  // defaultValue for public repo should be local to avoid exposing prod endpoints.
+  defaultValue: 'http://127.0.0.1:8000/api',
+);
+
+// Optional bearer token for authenticated backends
+const String kApiToken = String.fromEnvironment(
+  'API_TOKEN',
+  defaultValue: '',
+);
+
+// API paths
+// Bulk import of meal history items. Backend should store to MySQL.
+// POST { items: [ {date: 'YYYY-MM-DD', type: 'breakfast'|'lunch'|'dinner', title, is_detox, ingredients, steps} ] }
+const String kMealsImportPath = String.fromEnvironment(
+  'MEALS_IMPORT_PATH',
+  defaultValue: '/meals/import',
+);
+
+// Single import fallback used when bulk fails.
+// POST { date, type, title, is_detox, ingredients, steps }
+const String kMealImportPathSingle = String.fromEnvironment(
+  'MEAL_IMPORT_ONE_PATH',
+  defaultValue: '/meals/import-one',
+);
 
 const kPrimaryColor = Color(0xff43B4D5); // Calm Indigo-Blue (trust, wisdom)
 const kPrimaryLightColor = Color(0xff9BB7D4); // Soft Sky Blue (peace, openness)

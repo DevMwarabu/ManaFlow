@@ -1,0 +1,33 @@
+version: '3.9'
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: manaflow
+      MYSQL_USER: manaflow
+      MYSQL_PASSWORD: manaflow_pw
+    ports:
+      - "3306:3306"
+    command: ["--default-authentication-plugin=mysql_native_password", "--mysql-native-password=ON"]
+    volumes:
+      - db_data:/var/lib/mysql
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["npm", "start"]
+    environment:
+      PORT: 8000
+      MYSQL_HOST: db
+      MYSQL_PORT: 3306
+      MYSQL_USER: manaflow
+      MYSQL_PASSWORD: manaflow_pw
+      MYSQL_DATABASE: manaflow
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+volumes:
+  db_data: {}
