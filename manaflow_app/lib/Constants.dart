@@ -7,20 +7,17 @@ import 'package:flutter/material.dart';
 // Centralize the backend base URL here for easy updates per environment.
 // You can override the API at build/run time with:
 //   flutter run --dart-define=API_BASE=http://127.0.0.1:8000/api
-//   flutter build ios --dart-define=API_BASE=https://manaflow.devmwarabu.com/api
+//   flutter build ios --dart-define=API_BASE=https://your_domain/api
 // If API_BASE is not provided, we default to local dev URL below to avoid committing prod URLs.
 const String kApiBase = String.fromEnvironment(
   'API_BASE',
   // Development default: local backend. Override in CI/Prod with --dart-define.
-  // defaultValue for public repo should be local to avoid exposing prod endpoints.
-  defaultValue: 'http://127.0.0.1:8000/api',
+  // defaultValue can be overridden at build time via --dart-define=API_BASE=...
+  defaultValue: 'https://manaflow.devmwarabu.com/api',
 );
 
 // Optional bearer token for authenticated backends
-const String kApiToken = String.fromEnvironment(
-  'API_TOKEN',
-  defaultValue: '',
-);
+const String kApiToken = String.fromEnvironment('API_TOKEN', defaultValue: '');
 
 // API paths
 // Bulk import of meal history items. Backend should store to MySQL.
@@ -39,12 +36,18 @@ const String kMealImportPathSingle = String.fromEnvironment(
 
 const kPrimaryColor = Color(0xff43B4D5); // Calm Indigo-Blue (trust, wisdom)
 const kPrimaryLightColor = Color(0xff9BB7D4); // Soft Sky Blue (peace, openness)
-const kAccentColor = Color(0xffFABE55,); // Warm Earthy Beige (grounding, stability)
-const kSecondaryColor = Color(0xff627D9C); // Muted Gray-Blue (balance, neutrality)
+const kAccentColor = Color(
+  0xffFABE55,
+); // Warm Earthy Beige (grounding, stability)
+const kSecondaryColor = Color(
+  0xff627D9C,
+); // Muted Gray-Blue (balance, neutrality)
 
 const kBgPrimaryColor = Color(0xffFAFAFA); // Light Off-White (purity, clarity)
 const kBgSecondaryColor = Color(0xffF1F3F6); // Gentle Gray (calm background)
-const kBgDarkColor = Color(0xff0d1f33); // Deep Charcoal (contrast without harshness)
+const kBgDarkColor = Color(
+  0xff0d1f33,
+); // Deep Charcoal (contrast without harshness)
 
 const kSuccess = Color(0xff4CAF50); // Rich Green (growth, renewal, vitality)
 const kPending = Color(
