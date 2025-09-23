@@ -50,9 +50,37 @@ These widgets surface your data directly on the device home screen. Add them by 
   - Check off Breakfast / Lunch / Dinner progress from the widget.
   - Tapping a row toggles its status and updates immediately.
 
+### Setup
+- Android: already included. Just build and place widgets from the launcher.
+- iOS: requires a Widget Extension target in Xcode (see steps below).
+
 ### How widgets update
 - The app updates widgets when you fetch today’s meal and on manual refresh from the widget.
-- Background refresh uses `home_widget` callbacks. Android implementation is complete. WidgetKit for iOS can be added with an extension target in Xcode.
+- Background refresh uses `home_widget` callbacks (Android implemented).
+- Optional: a WorkManager job can be added to auto‑refresh at midnight (see below).
+
+### iOS (WidgetKit) — how to add
+1. In Xcode, add a new Target → Widget Extension. Name it e.g. “ManaFlowWidgets”.
+2. Enable an App Group for both the main app and the widget extension (e.g. `group.manaflow.app`) and ensure it matches the one set in `WidgetService.init()`.
+3. Add Swift files for each widget (Today, Next, Detox, Weekly, Shopping, Quick Recipe, Tracker) reading values via `UserDefaults(suiteName:)` with the same keys listed below.
+4. Build the extension. From Dart, calls to `HomeWidget.updateWidget(iOSName: ...)` will refresh the corresponding widget.
+
+### Data keys used by widgets (via `home_widget`)
+- Today’s Meal: `meal_title`, `meal_type`, `meal_detox`
+- Next Meal: `next_title`, `next_type`, `next_countdown`
+- Detox Day: `detox_today`, `detox_tip`
+- Weekly Overview: `week_summary`
+- Shopping List: `shop_items`
+- Quick Recipe: `recipe_title`, `recipe_steps`
+- Meal Tracker: `track_b`, `track_l`, `track_d`
+
+### Optional: midnight auto‑refresh (Android)
+- We can schedule a WorkManager task to refresh Today, Next, Detox, Weekly, and Shopping widgets shortly after midnight daily.
+
+### Troubleshooting
+- If widgets don’t appear to update, open the app (to refresh data) and press the widget’s refresh button.
+- Ensure you’re passing `--dart-define=API_BASE=...` to point to your backend.
+- On Android, if the widget list has generic names, check the receivers in `android/app/src/main/AndroidManifest.xml` for `android:label` values.
 
 ### Notes
 - Android package: `com.example.manaflow_app` (update if you rename the applicationId).
