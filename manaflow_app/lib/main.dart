@@ -3,6 +3,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'models/meal_entry.dart';
 import 'screens/calendar_screen.dart';
+import 'screens/recipe_viewer_screen.dart';
+import 'screens/recipe_edit_screen.dart';
 import 'screens/shopping_list_screen.dart';
 import 'services/sync_repository.dart';
 import 'services/widget_service.dart';
@@ -186,7 +188,18 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
             if (error != null) ...[
               Text(error!, style: const TextStyle(color: Colors.red)),
             ] else if (mealData != null) ...[
-              _MealCard(data: mealData!),
+              _MealCard(
+                data: mealData!,
+                onEdited: () async {
+                  // Re-fetch today and inform user
+                  await fetchTodayMeal();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Recipe updated.')),
+                    );
+                  }
+                },
+              ),
             ] else ...[
               const Text('Tap the button to fetch your time-aware meal.'),
             ],
@@ -303,14 +316,18 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
 }
 
 class _MealCard extends StatelessWidget {
-  const _MealCard({required this.data});
+  const _MealCard({required this.data, this.onEdited});
   final Map<String, dynamic> data;
+  final VoidCallback? onEdited;
 
   @override
   Widget build(BuildContext context) {
     final meal = data['meal'] as Map<String, dynamic>?;
     final ingredients = (meal?['ingredients'] as List?)?.cast<dynamic>() ?? [];
     final isDetox = (meal?['is_detox'] as bool?) ?? false;
+    final type = (data['type'] as String?)?.toLowerCase() ?? '';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     return Card(
       elevation: 1,
@@ -352,6 +369,52 @@ class _MealCard extends StatelessWidget {
             const Text('Steps', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text(meal?['steps'] ?? ''),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    final entry = MealEntry(
+                      date: today,
+                      title: (meal?['title'] as String?) ?? 'Meal',
+                      type: type,
+                      isDetox: isDetox,
+                      ingredients: ingredients.map((e) => '$e').toList(),
+                      steps: (meal?['steps'] as String?) ?? '',
+                    );
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => RecipeViewerScreen(meal: entry)),
+                    );
+                  },
+                  icon: const Icon(Icons.menu_book),
+                  label: const Text('View'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: type.isEmpty
+                      ? null
+                      : () async {
+                          final entry = MealEntry(
+                            date: today,
+                            title: (meal?['title'] as String?) ?? 'Meal',
+                            type: type,
+                            isDetox: isDetox,
+                            ingredients: ingredients.map((e) => '$e').toList(),
+                            steps: (meal?['steps'] as String?) ?? '',
+                          );
+                          final ok = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(builder: (_) => RecipeEditScreen(initial: entry)),
+                          );
+                          if (ok == true) {
+                            onEdited?.call();
+                          }
+                        },
+                  icon: const Icon(Icons.edit),
+                  label: const Text('Edit'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

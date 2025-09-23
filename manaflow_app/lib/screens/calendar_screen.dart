@@ -5,6 +5,7 @@ import 'package:syncfusion_flutter_calendar/calendar.dart';
 import '../models/meal_entry.dart';
 import '../services/sync_repository.dart';
 import 'recipe_viewer_screen.dart';
+import 'recipe_edit_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -510,15 +511,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => RecipeViewerScreen(meal: entry)),
-                        );
-                      },
-                      icon: const Icon(Icons.menu_book),
-                      label: const Text('View Recipe'),
-                    ),
+                    child: Wrap(spacing: 8, children: [
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => RecipeViewerScreen(meal: entry)),
+                          );
+                        },
+                        icon: const Icon(Icons.menu_book),
+                        label: const Text('View'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () async {
+                          final ok = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(builder: (_) => RecipeEditScreen(initial: entry)),
+                          );
+                          if (ok == true && mounted) {
+                            // Close the sheet and notify parent
+                            Navigator.of(context).pop();
+                            final root = _scaffoldKey.currentContext;
+                            if (root != null) {
+                              ScaffoldMessenger.of(root).showSnackBar(
+                                const SnackBar(content: Text('Recipe updated. Refreshing...')),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.edit),
+                        label: const Text('Edit'),
+                      ),
+                    ]),
                   ),
                 ],
               ),

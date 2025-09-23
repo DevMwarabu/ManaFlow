@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use App\Models\MealDay;
 use App\Models\Meal;
 use Carbon\Carbon;
@@ -34,6 +36,96 @@ class MealController extends Controller
             'type' => $type,
             'meal' => $day->meals->first(),
         ]);
+    }
+
+    /**
+     * POST /api/meals/import-one
+     * Upsert a single meal for a specific calendar date and type.
+     * Body: { date: 'YYYY-MM-DD', type: 'breakfast'|'lunch'|'dinner', title, is_detox, ingredients: string[], steps }
+     */
+    public function importOne(Request $request)
+    {
+        $v = Validator::make($request->all(), [
+            'date' => ['required', 'date'],
+            'type' => ['required', 'string', Rule::in(['breakfast', 'lunch', 'dinner'])],
+            'title' => ['required', 'string', 'max:255'],
+            'is_detox' => ['nullable', 'boolean'],
+            'ingredients' => ['nullable'],
+            'steps' => ['nullable', 'string'],
+        ]);
+        if ($v->fails()) {
+            return response()->json(['message' => 'Validation failed', 'errors' => $v->errors()], 422);
+        }
+
+        $date = Carbon::parse($request->input('date'));
+        $type = strtolower($request->input('type'));
+        $title = $request->input('title');
+        $isDetox = (bool) $request->input('is_detox', false);
+        $steps = (string) $request->input('steps', '');
+        $ingredients = $request->input('ingredients', []);
+        if (is_string($ingredients)) {
+            // Allow comma or newline separated string
+            $ingredients = preg_split('/[\n,]+/', $ingredients);
+        }
+        if (!is_array($ingredients)) {
+            $ingredients = [];
+        }
+        // Normalize to array of non-empty strings
+        $ingredients = array_values(array_filter(array_map(function ($e) {
+            if (is_string($e)) return trim($e);
+            if (is_numeric($e)) return (string) $e;
+            return '';
+        }, $ingredients), function ($e) {
+            return $e !== '';
+        }));
+
+        // Map calendar date to 30-day cycle day_number
+        $dayNumber = (($date->day - 1) % 30) + 1;
+        $mealDay = MealDay::where('day_number', $dayNumber)->first();
+        if (!$mealDay) {
+            return response()->json(['message' => 'Meal day not found for computed day_number'], 404);
+        }
+
+        $meal = Meal::updateOrCreate(
+            [
+                'meal_day_id' => $mealDay->id,
+                'type' => $type,
+            ],
+            [
+                'title' => $title,
+                'ingredients' => $ingredients,
+                'steps' => $steps,
+                'is_detox' => $isDetox,
+            ]
+        );
+
+        return response()->json(['message' => 'ok', 'meal' => $meal], 200);
+    }
+
+    /**
+     * POST /api/meals/import
+     * Bulk upsert: { items: [ {date, type, title, is_detox, ingredients, steps}, ... ] }
+     */
+    public function importBulk(Request $request)
+    {
+        $items = $request->input('items', []);
+        if (!is_array($items) || empty($items)) {
+            return response()->json(['message' => 'No items provided'], 422);
+        }
+
+        $results = [];
+        foreach ($items as $i => $item) {
+            try {
+                $req = new Request($item);
+                $resp = $this->importOne($req);
+                $status = $resp->getStatusCode();
+                $results[] = ['index' => $i, 'status' => $status];
+            } catch (\Throwable $e) {
+                $results[] = ['index' => $i, 'status' => 500, 'error' => $e->getMessage()];
+            }
+        }
+
+        return response()->json(['message' => 'ok', 'results' => $results]);
     }
 
     /**

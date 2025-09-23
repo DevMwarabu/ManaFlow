@@ -21,6 +21,60 @@ class SyncRepository {
     _instance = SyncRepository(mealBox, daysBox);
   }
 
+  /// Creates or updates a meal for a specific date and type. Sends to backend and updates local cache.
+  Future<bool> upsertMeal({
+    required DateTime date,
+    required String type,
+    required String title,
+    required bool isDetox,
+    required List<String> ingredients,
+    required String steps,
+  }) async {
+    // Build request
+    try {
+      final uri = Uri.parse('$kApiBase$kMealImportPathSingle');
+      final dateKey = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final body = jsonEncode({
+        'date': dateKey,
+        'type': type.toLowerCase(),
+        'title': title,
+        'is_detox': isDetox,
+        'ingredients': ingredients,
+        'steps': steps,
+      });
+      final resp = await http.post(
+        uri,
+        headers: _authHeaders(jsonBody: true),
+        body: body,
+      );
+      final ok = resp.statusCode >= 200 && resp.statusCode < 300;
+      if (kDebugMode) {
+        debugPrint('[SyncRepository] import-one ${resp.statusCode} ${ok ? 'OK' : 'FAIL'}');
+        if (!ok) debugPrint(resp.body);
+      }
+      if (ok) {
+        // Update local history cache for that day/type
+        final key = '${dateKey}_${type.toLowerCase()}';
+        final entry = MealEntry(
+          date: DateTime(date.year, date.month, date.day),
+          title: title,
+          type: type.toLowerCase(),
+          isDetox: isDetox,
+          ingredients: ingredients,
+          steps: steps,
+        );
+        try {
+          await _mealBox.put(key, entry);
+        } catch (_) {}
+        // Invalidate days_program cache minimalistically (optional)
+        try { await _daysBox.delete('v2'); } catch (_) {}
+      }
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Removes duplicate meal entries from the local Hive `meal_history` box.
   /// A duplicate is defined as same day (YYYY-MM-DD) and same type (breakfast/lunch/dinner).
   /// Keeps the entry with the latest computed datetime (based on type time windows).

@@ -1,6 +1,6 @@
 # ManaFlow – Monthly Balanced Diet Calendar (Flutter + Laravel)
 
-ManaFlow is a Flutter mobile and web app backed by a Laravel API that serves a balanced 30‑day meal schedule with spiritual detox days. It includes time‑aware logic so “Today’s Meal” returns breakfast, lunch, or dinner depending on current time.
+ManaFlow is a Flutter mobile and web app backed by a Laravel API that serves a balanced 30‑day meal schedule with spiritual detox days. It includes time‑aware logic so “Today’s Meal” returns breakfast, lunch, or dinner depending on current time, plus in‑app recipe editing with secure backend upsert.
 
 - Breakfast → before 11:00
 - Lunch → 11:00–16:00
@@ -54,6 +54,19 @@ php artisan serve
 
 API base URL (dev): `http://127.0.0.1:8000`
 
+Auth (for POST upserts): set a token in `.env` and use it when calling from the app
+
+```env
+# manaflow_backend/.env
+API_TOKEN=REPLACE_WITH_A_STRONG_TOKEN
+```
+
+Clear caches after editing `.env`:
+
+```bash
+php artisan config:clear && php artisan route:clear && php artisan cache:clear && php artisan optimize:clear
+```
+
 CORS: Development CORS is enabled via `App\\Http\\Middleware\\Cors` registered in `bootstrap/app.php` for the `api` group.
 
 Smoke test:
@@ -67,7 +80,9 @@ From `manaflow_app/`:
 
 ```bash
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome \
+  --dart-define=API_BASE=http://127.0.0.1:8000/api \
+  --dart-define=API_TOKEN=$API_TOKEN
 ```
 
 Update the API base in `manaflow_app/lib/main.dart` when running on different environments:
@@ -88,10 +103,11 @@ flutter run --dart-define=API_BASE=http://127.0.0.1:8000/api
 
 # Staging/Production (example)
 flutter build apk --release \
-  --dart-define=API_BASE=https://your_domain/api
+  --dart-define=API_BASE=https://your_domain/api \
+  --dart-define=API_TOKEN=$API_TOKEN
 ```
 
-Default `API_BASE` is local (`http://127.0.0.1:8000/api`) as set in `manaflow_app/lib/Constants.dart`.
+Default `API_BASE` and `API_TOKEN` can be supplied via `--dart-define`. See `manaflow_app/lib/Constants.dart`.
 
 ---
 
@@ -130,20 +146,31 @@ Base URL: `http://<host>:8000`
 - GET `/api/week/{week}`
   - Params: `week` = 1..5 (week 5 has days 29–30)
 
+- POST `/api/meals/import-one` (protected via Bearer token)
+  - Auth: `Authorization: Bearer $API_TOKEN`
+  - Body: `{ "date": "YYYY-MM-DD", "type": "breakfast|lunch|dinner", "title": "...", "is_detox": false, "ingredients": ["..."], "steps": "..." }`
+  - Upserts a single meal (by computed `meal_day_id` + `type`).
+
+- POST `/api/meals/import` (protected via Bearer token)
+  - Auth: `Authorization: Bearer $API_TOKEN`
+  - Body: `{ "items": [ {date, type, title, is_detox, ingredients, steps}, ... ] }`
+  - Bulk upsert. Returns per‑item status.
+
 ---
 
 ## Implementation Details
 
-- Laravel
+-- Laravel
   - Models: `MealDay`, `Meal`
   - Migrations: `meal_days`, `meals`
   - Seeders: `MealSeeder` populates all 30 days × (breakfast, lunch, dinner) and marks detox breakfasts on Days 16, 24, 30.
-  - Controller: `Api/MealController` implements endpoints and time‑aware selection.
-  - Routes: `routes/api.php` wires the endpoints.
+  - Routes: `routes/api.php` wires endpoints as closures. `GET /api/days`, `GET /api/today`, and `POST /api/meals/*` for upsert.
+  - Auth: POST routes check `Authorization: Bearer $API_TOKEN` against `.env`.
   - CORS: `app/Http/Middleware/Cors.php` appended to the `api` group via `bootstrap/app.php`.
 
 - Flutter
-  - `lib/main.dart` renders the UI and calls `GET /api/today` with the `http` package.
+  - `lib/main.dart` renders the UI and calls the API with `http`.
+  - `lib/services/sync_repository.dart` implements offline‑first caching, GET `/days`, GET `/today`, and POST import for in‑app editing.
   - Time‑aware logic is server‑side; the app simply calls the endpoint.
 
 ---
@@ -186,6 +213,7 @@ Base URL: `http://<host>:8000`
 - Spiritual & wellness quotes/scripture
 - Customization (swap meals, dietary prefs)
 - Notifications & reminders (incl. detox alerts)
+- Per‑date overrides table (optional) to preserve base 30‑day plan while allowing user customizations
 
 ---
 

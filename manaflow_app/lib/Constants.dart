@@ -13,7 +13,7 @@ const String kApiBase = String.fromEnvironment(
   'API_BASE',
   // Development default: local backend. Override in CI/Prod with --dart-define.
   // defaultValue can be overridden at build time via --dart-define=API_BASE=...
-  defaultValue: 'https://manaflow.devmwarabu.com/api',
+  defaultValue: 'https://your_domain/api',
 );
 
 // Optional bearer token for authenticated backends

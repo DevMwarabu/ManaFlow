@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/meal_entry.dart';
+import 'recipe_edit_screen.dart';
 
 class RecipeViewerScreen extends StatelessWidget {
   const RecipeViewerScreen({super.key, required this.meal});
@@ -11,6 +12,22 @@ class RecipeViewerScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(meal.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit Recipe',
+            onPressed: () async {
+              final res = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => RecipeEditScreen(initial: meal),
+                ),
+              );
+              if (res == true && context.mounted) {
+                Navigator.of(context).maybePop(true);
+              }
+            },
+          )
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
