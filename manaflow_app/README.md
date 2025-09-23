@@ -15,6 +15,49 @@ ManaFlow is a Flutter app that displays a time‑aware daily meal and a calendar
   - Fetches today’s meal from the backend and stores it to local Hive history
   - Recent past meals list (last 5), with type‑aware times
 - Light, clean theme using Roboto
+- Android Home Screen Widgets (powered by `home_widget`)
+  - Today’s Meals, Next Meal Reminder, Detox Day, Weekly Overview, Shopping List, Quick Recipe, Meal Tracker
+
+## Home Screen Widgets
+
+These widgets surface your data directly on the device home screen. Add them by long‑pressing the home screen → Widgets → search for “ManaFlow”.
+
+- **ManaFlow • Today’s Meals**
+  - Shows today’s meal (title + type) and a Detox badge if applicable.
+  - Has a refresh button; tapping anywhere opens the app.
+
+- **ManaFlow • Next Meal Reminder**
+  - Displays the upcoming meal type and a countdown, e.g., “In 2h 30m”.
+  - Has a refresh button; tapping opens the app.
+
+- **ManaFlow • Detox Day**
+  - Activates when today is a detox day. Shows quick tips (e.g., hydrate, rest).
+  - Has a refresh button; tapping opens the app.
+
+- **ManaFlow • Weekly Overview**
+  - Compact 7‑day summary like “Mon B/L/D • Tue B/L/D …”.
+  - Has a refresh button; tapping opens the app.
+
+- **ManaFlow • Shopping List**
+  - Aggregated ingredients for today/this week’s meals (top 10 items).
+  - Has a refresh button; tapping opens the app.
+
+- **ManaFlow • Quick Recipe**
+  - Shows the current/next meal’s title and first 3–5 steps.
+  - Has a refresh button; tapping opens the app to view the full recipe.
+
+- **ManaFlow • Meal Tracker**
+  - Check off Breakfast / Lunch / Dinner progress from the widget.
+  - Tapping a row toggles its status and updates immediately.
+
+### How widgets update
+- The app updates widgets when you fetch today’s meal and on manual refresh from the widget.
+- Background refresh uses `home_widget` callbacks. Android implementation is complete. WidgetKit for iOS can be added with an extension target in Xcode.
+
+### Notes
+- Android package: `com.example.manaflow_app` (update if you rename the applicationId).
+- Widgets are designed with a minimal dark theme to match the app.
+- If you change the backend base URL, pass `--dart-define=API_BASE=...` when building/running.
 
 ## Screenshots
 

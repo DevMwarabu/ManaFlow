@@ -4,6 +4,7 @@ import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 import '../models/meal_entry.dart';
 import '../services/sync_repository.dart';
+import 'recipe_viewer_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -506,6 +507,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     const SizedBox(height: 6),
                     Text(entry.steps),
                   ],
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => RecipeViewerScreen(meal: entry)),
+                        );
+                      },
+                      icon: const Icon(Icons.menu_book),
+                      label: const Text('View Recipe'),
+                    ),
+                  ),
                 ],
               ),
             ),

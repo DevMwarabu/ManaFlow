@@ -3,7 +3,10 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'models/meal_entry.dart';
 import 'screens/calendar_screen.dart';
+import 'screens/shopping_list_screen.dart';
 import 'services/sync_repository.dart';
+import 'services/widget_service.dart';
+import 'widgets/reminder_widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +21,8 @@ Future<void> main() async {
     Hive.box<MealEntry>('meal_history'),
     Hive.box('days_program'),
   );
+  // Initialize home widgets (Android/iOS)
+  await WidgetService.init();
   // One-time local cleanup: prune duplicate meals (YYYY-MM-DD + type)
   // ignore: unawaited_futures
   SyncRepository.I.pruneMealHistoryDuplicates();
@@ -101,6 +106,7 @@ class _HomeShellState extends State<HomeShell> {
   final _pages = const [
     TodayMealScreen(),
     CalendarScreen(),
+    ShoppingListScreen(),
   ];
 
   @override
@@ -113,6 +119,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.today), label: 'Today'),
           NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Calendar'),
+          NavigationDestination(icon: Icon(Icons.shopping_cart), label: 'Shopping'),
         ],
       ),
     );
@@ -140,6 +147,14 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
       final jsonMap = await SyncRepository.I.getTodayMealWithFallback();
       if (jsonMap != null) {
         setState(() => mealData = jsonMap);
+        // Update home widget with the latest meal
+        try {
+          final meal = (jsonMap['meal'] as Map<String, dynamic>?) ?? {};
+          final title = (meal['title'] as String?) ?? 'Meal';
+          final type = ((jsonMap['type'] as String?) ?? '').toLowerCase();
+          final isDetox = (meal['is_detox'] as bool?) ?? false;
+          await WidgetService.updateTodayMeal(title: title, type: type, isDetox: isDetox);
+        } catch (_) {}
       } else {
         setState(() => error = 'Offline and no cached meal yet.');
       }
@@ -156,7 +171,7 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
       appBar: AppBar(
         title: const Text('ManaFlow – Today\'s Meal'),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +179,7 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
             FilledButton.icon(
               onPressed: loading ? null : fetchTodayMeal,
               icon: const Icon(Icons.today),
-              label: const Text("Today\'s Meal"),
+              label: const Text("Today's Meal"),
             ),
             const SizedBox(height: 16),
             if (loading) const LinearProgressIndicator(),
@@ -178,60 +193,62 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
+            const ReminderWidget(),
+            const SizedBox(height: 16),
             Text('Recent meals', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Expanded(
-              child: ValueListenableBuilder(
-                valueListenable: Hive.box<MealEntry>('meal_history').listenable(),
-                builder: (context, Box<MealEntry> box, _) {
-                  final now = DateTime.now();
-                  final all = box.values.toList(growable: false);
-                  // De-duplicate by composite key (YYYY-MM-DD + type)
-                  final byKey = <String, MealEntry>{};
-                  for (final e in all) {
-                    final dayOnly = DateTime(e.date.year, e.date.month, e.date.day);
-                    final dateKey = dayOnly.toIso8601String().split('T').first;
-                    final key = '${dateKey}_${e.type.toLowerCase()}';
-                    final prev = byKey[key];
-                    if (prev == null) {
+            ValueListenableBuilder(
+              valueListenable: Hive.box<MealEntry>('meal_history').listenable(),
+              builder: (context, Box<MealEntry> box, _) {
+                final now = DateTime.now();
+                final all = box.values.toList(growable: false);
+                // De-duplicate by composite key (YYYY-MM-DD + type)
+                final byKey = <String, MealEntry>{};
+                for (final e in all) {
+                  final dayOnly = DateTime(e.date.year, e.date.month, e.date.day);
+                  final dateKey = dayOnly.toIso8601String().split('T').first;
+                  final key = '${dateKey}_${e.type.toLowerCase()}';
+                  final prev = byKey[key];
+                  if (prev == null) {
+                    byKey[key] = e;
+                  } else {
+                    // Keep the one with later computed datetime (based on meal type time)
+                    if (_dateTimeWithType(e).isAfter(_dateTimeWithType(prev))) {
                       byKey[key] = e;
-                    } else {
-                      // Keep the one with later computed datetime (based on meal type time)
-                      if (_dateTimeWithType(e).isAfter(_dateTimeWithType(prev))) {
-                        byKey[key] = e;
-                      }
                     }
                   }
-                  final list = byKey.values.toList(growable: false);
-                  // Sort by date-time including meal type time, newest first
-                  list.sort((a, b) => _dateTimeWithType(b).compareTo(_dateTimeWithType(a)));
-                  // Past only
-                  final past = list.where((e) => _dateTimeWithType(e).isBefore(now)).toList();
-                  final recent = past.take(5).toList();
-                  if (recent.isEmpty) {
-                    return const Text('No recent meals yet.');
-                  }
-                  return ListView.separated(
-                    itemCount: recent.length,
-                    separatorBuilder: (_, __) => const Divider(height: 16),
-                    itemBuilder: (context, index) {
-                      final e = recent[index];
-                      final dt = _dateTimeWithType(e);
-                      final icon = _iconForType(e.type);
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.12),
-                          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-                        ),
-                        title: Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${_labelForType(e.type)} • ${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'),
-                        trailing: e.isDetox ? const Icon(Icons.grass, color: Colors.green) : null,
-                      );
-                    },
-                  );
-                },
-              ),
+                }
+                final list = byKey.values.toList(growable: false);
+                // Sort by date-time including meal type time, newest first
+                list.sort((a, b) => _dateTimeWithType(b).compareTo(_dateTimeWithType(a)));
+                // Past only
+                final past = list.where((e) => _dateTimeWithType(e).isBefore(now)).toList();
+                final recent = past.take(5).toList();
+                if (recent.isEmpty) {
+                  return const Text('No recent meals yet.');
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: recent.length,
+                  separatorBuilder: (_, __) => const Divider(height: 16),
+                  itemBuilder: (context, index) {
+                    final e = recent[index];
+                    final dt = _dateTimeWithType(e);
+                    final icon = _iconForType(e.type);
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.12),
+                        child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+                      ),
+                      title: Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${_labelForType(e.type)} • ${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'),
+                      trailing: e.isDetox ? const Icon(Icons.grass, color: Colors.green) : null,
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),

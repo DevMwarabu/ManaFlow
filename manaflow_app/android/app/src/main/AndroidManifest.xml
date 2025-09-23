@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Internet permission required for API calls in release builds -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:label="ManaFlow"
         android:name="${applicationName}"
@@ -32,6 +33,91 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- Home screen widget provider registration -->
+        <receiver
+            android:name="com.example.manaflow_app.ManaflowWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Today's Meals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/manaflow_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.ShoppingListWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Shopping List">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shopping_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.QuickRecipeWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Quick Recipe">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_recipe_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.MealTrackerWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Meal Tracker">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/meal_tracker_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.DetoxWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Detox Day">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/detox_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.WeeklyOverviewWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Weekly Overview">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weekly_overview_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.manaflow_app.NextMealWidgetProvider"
+            android:exported="false"
+            android:label="ManaFlow • Next Meal Reminder">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_meal_widget_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
