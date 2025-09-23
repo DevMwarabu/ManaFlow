@@ -8,6 +8,20 @@ ManaFlow is a Flutter mobile and web app backed by a Laravel API that serves a b
 
 ---
 
+## Screenshots
+
+> From the Flutter app: Month view (horizontal dots), Day view (rich appointments), and Today screen.
+
+<p align="center">
+  <img src="manaflow_app/app_images/Screenshot 2025-09-22 at 21.42.12.png" alt="Month view" width="260"/>
+  <img src="manaflow_app/app_images/Screenshot 2025-09-22 at 21.42.33.png" alt="Day view" width="260"/>
+  <img src="manaflow_app/app_images/Screenshot 2025-09-22 at 21.42.45.png" alt="Today screen 1" width="260"/>
+  <img src="manaflow_app/app_images/Screenshot 2025-09-22 at 21.42.54.png" alt="Today screen 2" width="260"/>
+  
+</p>
+
+---
+
 ## Repository Structure
 - `manaflow_app/` – Flutter app (Android, iOS, Web)
 - `manaflow_backend/` – Laravel API with SQLite dev DB and seeders
@@ -64,6 +78,21 @@ Update the API base in `manaflow_app/lib/main.dart` when running on different en
 
 The app shows a “Today’s Meal” button that calls the backend and displays: title, ingredients, steps, and detox badge.
 
+#### Environment configuration (recommended)
+
+Rather than committing production URLs, the app reads API settings from `--dart-define`:
+
+```bash
+# Local
+flutter run --dart-define=API_BASE=http://127.0.0.1:8000/api
+
+# Staging/Production (example)
+flutter build apk --release \
+  --dart-define=API_BASE=https://your_domain/api
+```
+
+Default `API_BASE` is local (`http://127.0.0.1:8000/api`) as set in `manaflow_app/lib/Constants.dart`.
+
 ---
 
 ## API Reference
@@ -116,6 +145,21 @@ Base URL: `http://<host>:8000`
 - Flutter
   - `lib/main.dart` renders the UI and calls `GET /api/today` with the `http` package.
   - Time‑aware logic is server‑side; the app simply calls the endpoint.
+
+---
+
+## Tech Stack & Dependencies (shout‑outs)
+
+- **Flutter** (Material 3)
+- **syncfusion_flutter_calendar** – calendar UI (month/day views, appointments)
+- **hive_flutter** – lightweight local storage for offline cache
+- **http** – REST client
+- **Laravel** – backend framework
+- **Carbon** – date/time handling for time‑aware meal selection
+- **MySQL/MariaDB** (prod) / **SQLite** (dev) – data storage
+- Optional: **fruitcake/laravel-cors** (or built‑in CORS config) for web
+
+---
 
 ---
 

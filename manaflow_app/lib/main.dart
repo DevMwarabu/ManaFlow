@@ -11,11 +11,21 @@ Future<void> main() async {
   Hive.registerAdapter(MealEntryAdapter());
   await Hive.openBox<MealEntry>('meal_history');
   await Hive.openBox('days_program');
+  // Migration state flags
+  await Hive.openBox('migration_state');
   // Initialize repository (offline-first)
   SyncRepository.init(
     Hive.box<MealEntry>('meal_history'),
     Hive.box('days_program'),
   );
+  // One-time local cleanup: prune duplicate meals (YYYY-MM-DD + type)
+  // ignore: unawaited_futures
+  SyncRepository.I.pruneMealHistoryDuplicates();
+  // Trigger one-time data migration to backend/MySQL (best-effort, non-blocking)
+  // We don't await this to keep startup snappy; the repository handles retries.
+  // If you want to await, convert to: await SyncRepository.I.runOneTimeMigrationIfNeeded();
+  // ignore: unawaited_futures
+  SyncRepository.I.runOneTimeMigrationIfNeeded();
   // Migration: remove legacy date-only keys if corresponding composite keys exist
   try {
     final box = Hive.box<MealEntry>('meal_history');
@@ -49,12 +59,29 @@ class ManaFlowApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Roboto',
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blueGrey,
-          brightness: Brightness.light,
+          seedColor: Colors.tealAccent,
+          brightness: Brightness.dark,
         ),
-        scaffoldBackgroundColor: Colors.grey[50],
+        scaffoldBackgroundColor: const Color(0xFF0F1115),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0F1115),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF151922),
+          indicatorColor: Colors.tealAccent.withOpacity(0.2),
+          labelTextStyle: WidgetStateProperty.all(const TextStyle(color: Colors.white)),
+          iconTheme: WidgetStateProperty.all(const IconThemeData(color: Colors.white)),
+        ),
+        cardColor: const Color(0xFF151922),
+        dividerColor: Colors.white24,
+        textTheme: ThemeData.dark().textTheme.apply(
+              bodyColor: Colors.white,
+              displayColor: Colors.white,
+            ),
       ),
-      themeMode: ThemeMode.light,
+      themeMode: ThemeMode.dark,
       home: const HomeShell(),
     );
   }
@@ -158,7 +185,24 @@ class _TodayMealScreenState extends State<TodayMealScreen> {
                 valueListenable: Hive.box<MealEntry>('meal_history').listenable(),
                 builder: (context, Box<MealEntry> box, _) {
                   final now = DateTime.now();
-                  final list = box.values.toList(growable: false);
+                  final all = box.values.toList(growable: false);
+                  // De-duplicate by composite key (YYYY-MM-DD + type)
+                  final byKey = <String, MealEntry>{};
+                  for (final e in all) {
+                    final dayOnly = DateTime(e.date.year, e.date.month, e.date.day);
+                    final dateKey = dayOnly.toIso8601String().split('T').first;
+                    final key = '${dateKey}_${e.type.toLowerCase()}';
+                    final prev = byKey[key];
+                    if (prev == null) {
+                      byKey[key] = e;
+                    } else {
+                      // Keep the one with later computed datetime (based on meal type time)
+                      if (_dateTimeWithType(e).isAfter(_dateTimeWithType(prev))) {
+                        byKey[key] = e;
+                      }
+                    }
+                  }
+                  final list = byKey.values.toList(growable: false);
                   // Sort by date-time including meal type time, newest first
                   list.sort((a, b) => _dateTimeWithType(b).compareTo(_dateTimeWithType(a)));
                   // Past only
